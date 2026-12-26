@@ -8,12 +8,13 @@
  * Styles for HerSecCom: the full-height opening section over a faint, masked
  * grid, with the headline beside the ringed logo, the pitch and its two
  * buttons between hairlines, and the stats four across, each block rising into
- * place in turn as the page opens. At 960px wide and below it all stacks, the
- * logo moving above the headline and the stats going two across. The shared
- * section, container, eyebrow, display, lede, button, and arrow declarations
- * the hero used to borrow from the global stylesheet are copied onto its own
- * classes here. The section takes extra top padding to clear the fixed bar,
- * and a lighter bottom padding than the other sections.
+ * place in turn as the page opens, all but the logo fading in as it rises. At
+ * 960px wide and below it all stacks, the logo moving above the headline and
+ * the stats going two across. The shared section, container, eyebrow, display,
+ * lede, button, and arrow declarations the hero used to borrow from the global
+ * stylesheet are copied onto its own classes here. The section takes extra top
+ * padding to clear the fixed bar, and a lighter bottom padding than the other
+ * sections.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
@@ -147,7 +148,7 @@
 
 
 }
-@keyframes blockEnterFadeIn { /* What: Block Enter Fade In. Why: Each hero block slides up and fades in as the page opens. How: This moves from a rhythm step below and transparent to its place, fully shown. */
+@keyframes blockEnterFadeIn { /* What: Block Enter Fade In. Why: The hero's text blocks slide up and fade in as the page opens. How: This moves from a rhythm step below and transparent to its place, fully shown. */
 
 
 	from {
@@ -233,11 +234,11 @@
 
 /* #region herLogDiv */
 
-.herLogDiv { /* What: Hero Logo Div. Why: The logo is the hero's main visual, ringed and rising in just after the copy. How: This centers the logo and plays the entrance animation after a short delay. */
+.herLogDiv { /* What: Hero Logo Div. Why: The logo is the hero's main visual, ringed and rising into place just after the copy. How: This centers the logo and plays its slide after a short delay. */
 
 
 	align-items     : center;
-	animation       : blockEnterFadeIn var( --dur-ani-p07 ) var( --mot-dec-eas ) var( --dur-ani-bas ) both; /* Duration Animation Base Plus 7 ~= 1,130.0ms, Motion Decelerate Easing = cubic-bezier( .2, .7, .3, 1 ), Duration Animation Base ~= 157.8ms */
+	animation       : logoEnterSlideUp var( --dur-ani-p07 ) var( --mot-dec-eas ) var( --dur-ani-bas ) both; /* Duration Animation Base Plus 7 ~= 1,130.0ms, Motion Decelerate Easing = cubic-bezier( .2, .7, .3, 1 ), Duration Animation Base ~= 157.8ms */
 	display         : flex;
 	justify-content : center;
 	position        : relative;
@@ -291,6 +292,28 @@
 
 
 		animation : none;
+
+
+	}
+
+
+}
+
+@keyframes logoEnterSlideUp { /* What: Logo Enter Slide Up. Why: The logo is the page's largest first paint, and browsers don't count a fully transparent element as painted, so a fade would record it late. How: This moves the logo from a rhythm step below to its place, solid throughout. */
+
+
+	from {
+
+
+		transform : translateY( var( --spa-ver-p02 ) ); /* Spacing Vertical Base Plus 2 ~= 25.572px */
+
+
+	}
+
+	to {
+
+
+		transform : translateY( 0 );
 
 
 	}

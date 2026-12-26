@@ -56,7 +56,7 @@ npm run typecheck  # TypeScript across src/, the configs, tests/, and design/
 npm test                    # every suite
 npm run test:accessibility  # axe-core plus scripted keyboard, naming, reflow, motion, and sent form announcement checks
 npm run test:interaction    # hover, press, and focus feedback on every control and form field, a hover tint and lift on every service card, the drawer's and sent label's real motion, plus hash-free section links, their /#section addresses, and new tabs, the bar's scrolled style, the drawer, the form, and the 404 page
-npm run test:production     # the production build served with Netlify's headers: no security policy violations, a compacted page, and a year's cache on the built assets
+npm run test:production     # the production build served with Netlify's headers: no security policy violations, a compacted page, a year's cache on the built assets, and the hero logo's preload
 npm run test:rendering      # full-page screenshots of each page state against approved baselines
 npm run test:responsive     # both pages from 320 to 1,920px, and the drawer up to 880px: no sideways scroll, spill, overlap, or uneven card rows
 npm run test:seo            # head tags, structured data, reserved phone and email details, the footer's demo notice and builder link, robots.txt and no sitemap, llms.txt, _headers (robots and security), _redirects, and the preview image

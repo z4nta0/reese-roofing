@@ -162,6 +162,7 @@ function HerSecCom () : React.JSX.Element {
 						<img
 							className={ cssModObj.herLogIma }
 
+							fetchPriority='high' // What: Fetch Priority Note. Why: The logo is the page's largest first paint. How: This asks for it ahead of other images, at the same priority as the preload vite.config adds to the built page.
 							height='536' // What: Intrinsic Size Note. Why: The page shouldn't shift while the logo loads. How: This matches the SVG's 518 by 536 viewBox, which the stylesheet scales to the logo's capped width.
 							src={ lofSvgUrl }
 							width='518' // What: Intrinsic Size Note. Why: The page shouldn't shift while the logo loads. How: This matches the SVG's 518 by 536 viewBox, which the stylesheet scales to the logo's capped width.

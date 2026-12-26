@@ -35,7 +35,9 @@ import type { Page } from '@playwright/test'; // What: Page. Why: The serving he
  * live site. The built index.html must also arrive compacted, as vite.config's
  * page minifier promises: no HTML comments, no indentation, no blank lines,
  * and its JSON-LD valid and on one line, with its full title still in place.
- * The built _headers has to let browsers keep the build's assets for a year.
+ * It has to preload the hero's logo at high priority, fetched once for both
+ * the preload and the image, and the logo has to arrive without a fade. The
+ * built _headers has to let browsers keep the build's assets for a year.
  *
  * Sections:
  *  - Constants
@@ -268,6 +270,54 @@ test.describe( 'the production build', () => { // What: Build Group. Why: The bu
 
 
 	}
+
+
+
+	test( 'the built page preloads the hero logo, fetched once and never faded in', async ( { page : curPagObj } ) => { // What: Logo Preload Test. Why: The logo is the page's largest first paint, and React adds its image only once the script has run, while a preload the image couldn't reuse would fetch it twice. How: This reads the preload from the built page, opens the page, and checks the hero's image shows the same file at high priority, asked for once, and that its entrance never changes its opacity.
+
+
+		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' );                              // What: Page Text String. Why: The browser can only start early on what the raw page names. How: This reads the built index.html.
+		const preLinArr = pagTexStr.match( /<link(?=[^>]*rel="preload")(?=[^>]*as="image")[^>]*>/g ) ?? []; // What: Preload Link Array. Why: The page should preload one image. How: This finds every image preload.
+		const logPatStr = preLinArr[ 0 ]?.match( /href="([^"]+)"/ )?.[ 1 ] ?? '';                           // What: Logo Path String. Why: The built name carries a hash. How: This reads the address the preload names.
+
+		const fetPatArr : string[] = []; // What: Fetched Path Array. Why: A file fetched twice shows the preload wasn't reused. How: This collects the path of each logo request.
+
+
+		expect( preLinArr ).toHaveLength( 1 );                        // What: One Preload Assertion. Why: Each extra preload competes with the first paint. How: This checks the page preloads one image.
+		expect( preLinArr[ 0 ] ).toContain( 'fetchpriority="high"' ); // What: Preload Priority Assertion. Why: The logo is the largest first paint. How: This checks the preload asks for high priority.
+
+		await serBuiFun( curPagObj, outDirStr ); // What: Build Serve Call. Why: The page has to come from the build. How: This routes every request under the site's address to the built files.
+
+		await curPagObj.route( `${ SIT_URL_STR }${ logPatStr }`, async ( rouCurObj ) => { // What: Logo Route. Why: The live site lets browsers keep its assets, and without that header an engine may fetch a preloaded file again. How: This notes each request for the logo and answers it with the built file and the assets' cache header.
+
+
+			fetPatArr.push( logPatStr ); // What: Fetched Path Push. Why: Every fetch is counted. How: This records the logo's path.
+
+			await rouCurObj.fulfill( { body : readFileSync( `${ outDirStr }${ logPatStr }` ), contentType : 'image/svg+xml', headers : { 'cache-control' : 'public, max-age=31536000, immutable' } } ); // What: Cached Reply Call. Why: The page should get the logo as the live site sends it. How: This answers with the file and the header public/_headers gives /assets/.
+
+
+		} );
+
+		await curPagObj.goto( SIT_URL_STR ); // What: Page Load Call. Why: The logo loads as a visitor first opens the page. How: This opens the home page.
+
+
+		const herLogObj = curPagObj.locator( `img[fetchpriority="high"][src="${ logPatStr }"]` ); // What: Hero Logo Object. Why: The preload is only useful to an image showing the same file. How: This finds the page's high priority image at the preload's address.
+
+
+		await expect( herLogObj ).toBeVisible(); // What: Hero Logo Assertion. Why: A preload no image matches is fetched for nothing. How: This checks the one matching image is on screen.
+
+		await expect.poll( () => herLogObj.evaluate( ( herLogEle ) => ( herLogEle as HTMLImageElement ).naturalWidth ) ).toBeGreaterThan( 0 ); // What: Logo Loaded Assertion. Why: Its requests are only all in once it has loaded. How: This waits until the image has a size. // What: Type Assertion Note. Why: The locator's element is typed as a plain element. How: The selector matches only images.
+
+
+		const entProArr = await herLogObj.evaluate( ( herLogEle ) => herLogEle.parentElement!.getAnimations().flatMap( ( aniCurObj ) => ( aniCurObj.effect as KeyframeEffect ).getKeyframes().flatMap( ( keyCurObj ) => Object.keys( keyCurObj ) ) ) ); // What: Entrance Property Array. Why: The logo's frame carries its entrance. How: This lists every property the entrance's keyframes set, its fill keeping it listed after it ends. // What: Non-Null Note. Why: parentElement's type allows null. How: The logo always sits in its frame. // What: Type Assertion Note. Why: An animation's effect is typed as the general kind. How: A CSS animation's effect is always a keyframe effect.
+
+
+		expect( entProArr ).toContain( 'transform' );   // What: Entrance Slide Assertion. Why: An empty list would pass the check below without proving anything. How: This checks the entrance slides the logo.
+		expect( entProArr ).not.toContain( 'opacity' ); // What: No Fade Assertion. Why: Browsers don't count a fully transparent logo as painted, which would record the largest paint late. How: This checks the entrance never sets its opacity.
+		expect( fetPatArr ).toHaveLength( 1 );          // What: Single Fetch Assertion. Why: A second fetch would mean the preload was wasted. How: This checks the logo was asked for once.
+
+
+	} );
 
 
 

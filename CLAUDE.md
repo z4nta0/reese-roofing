@@ -184,7 +184,8 @@ its own pages on a build it serves itself.
   the built `index.html` must ship compacted, as vite.config's minifier
   promises: no comments, indentation, or blank lines, its JSON-LD valid on one
   line, and its full title still in place. Added 2026-10-18. The built
-  `_headers` must also let browsers keep `/assets/` for a year.
+  `_headers` must also let browsers keep `/assets/` for a year, and the page
+  must preload the hero's logo, fetched once and never faded in.
 - `npm run test:rendering`: compares a full-page screenshot of every state
   with its baseline in `tests/rendering/baselines/`, with zero tolerance,
   since each engine renders identically from run to run here and even a
@@ -319,6 +320,15 @@ measured with Lighthouse from a scratch folder against the build:
   only upright Fraunces, or both was slower too (first paints of about 2.1s
   to 2.5s), and low priority changed nothing. `font-display : swap` already
   shows the text in a fallback font meanwhile.
+- **The hero's logo is preloaded** (added 2026-12-26, on the
+  `hero-logo-preload` branch, after PageSpeed's "LCP request discovery" alert):
+  `logPreFun` in `vite.config.ts` preloads it at high priority, matching the
+  image's own `fetchPriority`. The logo's entrance slides without fading,
+  since Chrome doesn't count a fully transparent element as painted: with the
+  fade, the preload moved the recorded largest paint from about 2.4s to 3.2s
+  under real throttling, and without it to about 1.9s, with a simulated score
+  of 100. The 404 page shares the raw page, so it fetches the logo too, about
+  8 KB, accepted.
 - **The 404 page isn't split out**: it's the only route besides the home
   page, and splitting it saved about 0.4 KB compressed, less than the loading
   and reload helpers a split needs would add.
