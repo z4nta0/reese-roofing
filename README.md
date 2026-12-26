@@ -19,7 +19,7 @@ The preview card is drawn from the site's own logo and fonts by `design/og-image
 
 ## Security headers
 
-`public/_headers` also sends the hardening headers a header security checker looks for on every response: a strict Content-Security-Policy (the site loads only its own files, plus `data:` images for the inlined logo mark and the form's select arrow), HSTS, `nosniff`, a deny on framing, a Referrer-Policy that shows linked sites only this site's origin, and a Permissions-Policy that turns off every browser feature the site doesn't use. Netlify applies them on the live site. `npm run test:seo` checks the file sends each one, once, and `npm run test:production` serves the build under them and checks the pages raise no policy violation.
+`public/_headers` also sends the hardening headers a header security checker looks for on every response: a strict Content-Security-Policy (the site loads only its own files, images included, since the build never inlines one as a `data:` address), HSTS, `nosniff`, a deny on framing, a Referrer-Policy that shows linked sites only this site's origin, and a Permissions-Policy that turns off every browser feature the site doesn't use. Netlify applies them on the live site. `npm run test:seo` checks the file sends each one, once, and `npm run test:production` serves the build under them and checks the pages raise no policy violation.
 
 The same file lets browsers keep everything in `/assets/` for a year, since each built file's name changes with its contents.
 
@@ -77,7 +77,7 @@ npm run preview
 src/
 ├── assets/            Images and fonts shared by 2+ pages (images/, fonts/)
 ├── pages/
-│   ├── home/          Home page and its sections (Hero, Services, About, Contact), each with its own .module.css, plus logo-full.svg
+│   ├── home/          Home page and its sections (Hero, Services, About, Contact), each with its own .module.css, plus logo-full.svg and select-arrow.svg
 │   └── not-found/     404 page and its .module.css
 ├── ui/                Shared components (Nav, Footer), each with its own .module.css, and section-link.ts, the hash-free section link handler
 ├── utils/             App-agnostic helpers (motion.ts, the reduced-motion check)
