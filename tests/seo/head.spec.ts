@@ -30,7 +30,8 @@ import { test   } from '@playwright/test'; // What: Test. Why: Each route and ea
  * without a browser, carries its full title and description, and that _headers
  * sends each of the security headers a header checker looks for, once, and
  * that _redirects sends every unknown path to the app, since the dev server
- * never applies either file.
+ * never applies either file. For AI tools, llms.txt has to call the site a
+ * demo, and _redirects has to answer the /.well-known/ folder with a 404.
  *
  * Sections:
  *  - Constants
@@ -245,6 +246,37 @@ test( '_redirects sends every unknown path to the app', async ( { page : curPagO
 
 
 	expect( redTexStr ).toMatch( /^\/\*\s+\/index\.html\s+200$/m ); // What: Fallback Rule Assertion. Why: Every path without a file of its own has to load the app with a 200, not a redirect or the host's own 404. How: This checks the rule rewrites every path to index.html with a 200 status.
+
+
+} );
+
+
+
+test( '_redirects answers every address in /.well-known/ with a 404 ahead of the fallback', async ( { page : curPagObj } ) => { // What: Well-Known Rule Test. Why: AI tools look for manifests there, and the fallback would answer with the app's page, which they read as a broken manifest. How: This reads the file and checks the folder's 404 rule comes before the fallback.
+
+
+	const redTexStr = await ( await curPagObj.request.get( '/_redirects' ) ).text();                               // What: Redirects Text String. Why: Netlify reads its rewrite rules from this file. How: This fetches it, which Vite serves as a plain file from public/.
+	const rulLisArr = redTexStr.split( '\n' ).map( ( linCurStr ) => linCurStr.trim().split( /\s+/ ).join( ' ' ) ); // What: Rule List Array. Why: Netlify reads the rules line by line, first match first. How: This writes each line's fields one space apart.
+
+
+	expect( rulLisArr ).toContain( '/.well-known/* /index.html 404' );                                                         // What: Rule Found Assertion. Why: Without the rule the folder would fall through to the app's page. How: This checks the file holds it.
+	expect( rulLisArr.indexOf( '/.well-known/* /index.html 404' ) ).toBeLessThan( rulLisArr.indexOf( '/* /index.html 200' ) ); // What: Rule Order Assertion. Why: Netlify uses the first rule that matches, so the fallback has to come later. How: This compares their places.
+
+
+} );
+
+
+
+test( 'llms.txt sums up the site and calls it a demo', async ( { page : curPagObj } ) => { // What: AI Summary Test. Why: An AI assistant reading the file should learn what the site is, and never take the company for a real one. How: This fetches the file and checks its type, its opening lines, its demo notice, and its link to the home page.
+
+
+	const llmResObj = await curPagObj.request.get( '/llms.txt' ); // What: Large-Language-Model Response Object. Why: A missing file would fall back to the page's HTML. How: This fetches the file, which Vite serves from public/.
+	const llmTexStr = await llmResObj.text();                     // What: Large-Language-Model Text String. Why: The checks below read the file's words. How: This reads the response's text.
+
+
+	expect( llmResObj.headers()[ 'content-type' ] ).toMatch( /^text\/plain/ );                                      // What: Plain Text Assertion. Why: The page's HTML would answer in the file's place if it went missing. How: This checks the type the server sends.
+	expect( llmTexStr ).toMatch( /^# Reese Roofing Portfolio Demo\n\n> [^\n]*fictional[^\n]*not a real business/ ); // What: Opening Lines Assertion. Why: The format opens with one top heading, then a summary in a quote, and both have to say what the site is. How: This checks the heading names the demo and the summary calls the company fictional and not a real business.
+	expect( llmTexStr ).toContain( `](${ LIV_URL_STR })` );                                                         // What: Home Link Assertion. Why: An assistant should be able to reach the demo itself. How: This checks the file links the home page's live address.
 
 
 } );

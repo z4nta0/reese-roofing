@@ -181,7 +181,8 @@ its own pages on a build it serves itself.
   drawer open, must each render with no Content-Security-Policy violation, and
   the built `index.html` must ship compacted, as vite.config's minifier
   promises: no comments, indentation, or blank lines, its JSON-LD valid on one
-  line, and its full title still in place. Added 2026-10-18.
+  line, and its full title still in place. Added 2026-10-18. The built
+  `_headers` must also let browsers keep `/assets/` for a year.
 - `npm run test:rendering`: compares a full-page screenshot of every state
   with its baseline in `tests/rendering/baselines/`, with zero tolerance,
   since each engine renders identically from run to run here and even a
@@ -203,8 +204,8 @@ its own pages on a build it serves itself.
   canonical, social tags, and structured data, that every phone and email it
   shows is a reserved one, the footer's demo line and its techgeek.dev link,
   `robots.txt` and that no `sitemap.xml` is served, `_headers` (its robots rule
-  and every security header, each set once), `_redirects`' fallback to the app,
-  and the preview image's size.
+  and every security header, each set once), `_redirects`' fallback to the app
+  and its 404 for `/.well-known/`, `llms.txt`, and the preview image's size.
 - `npm test` runs every suite.
 
 Next (planned 2026-10-07):
@@ -297,3 +298,30 @@ hook comes in with a guard that skips the hash-clearing REPLACE.
 
 Node on Netlify (confirmed 2026-10-08): the live site builds on Node 24.x,
 which meets React Router 8's minimum of 22.22.
+
+## Page speed
+Started by the user 2026-12-26, from PageSpeed's phone report on the home page
+(97, 100, 100, 69, and 2 of 4 in Agentic Browsing), on the `page-speed`
+branch, following the TechGeek sites' and pomme-deterre-eats' fixes, each
+measured with Lighthouse from a scratch folder against the build:
+- **Fixed**: `public/llms.txt` sums the site up as a demo, every
+  `/.well-known/` address answers 404, `_headers` lets browsers keep
+  `/assets/` for a year, and the build ships a source map, since the
+  repository is public.
+- **Fonts aren't preloaded**, unlike on the sibling sites. Preloading all
+  three raises PageSpeed's simulated score to 100 (its largest paint 2.59s to
+  0.95s), but on a connection really throttled (Lighthouse's `devtools`
+  throttling, three runs each) it moved the first paint from about 1.87s to
+  2.89s and the largest from about 2.39s to 3.42s, since the 194 KB of fonts
+  compete with the script that draws the page. Preloading only Inter Tight,
+  only upright Fraunces, or both was slower too (first paints of about 2.1s
+  to 2.5s), and low priority changed nothing. `font-display : swap` already
+  shows the text in a fallback font meanwhile.
+- **The 404 page isn't split out**: it's the only route besides the home
+  page, and splitting it saved about 0.4 KB compressed, less than the loading
+  and reload helpers a split needs would add.
+- **Left as is**: the SEO score of 69 is the `noindex` working as intended for
+  a fictional company; the stylesheet blocks the first paint, since the
+  security policy rules out inlining it; and React and the router make up
+  most of the roughly 42 KB of script listed as unused. The live page carries
+  no script from Netlify (checked with a browser's user agent).
