@@ -23,6 +23,7 @@ import type { Plugin } from 'vite'; // What: Plugin. Why: The page minifier is a
  * names as camelCase keys, and, for production builds only, compacts
  * index.html, which Vite processes but never minifies, so the page's comments,
  * indentation, and JSON-LD whitespace stay out of what visitors download.
+ * The built page also preloads the hero's logo, its largest first paint.
  * The build also ships every asset as its own file rather than inlining small
  * ones, which the security policy would refuse, and writes a source map beside
  * its script, since the code is public. Every other setting stays at Vite's default, including copying the
@@ -39,6 +40,68 @@ import type { Plugin } from 'vite'; // What: Plugin. Why: The page minifier is a
 
 
 // #region Helpers
+
+// #region logPreFun
+
+/**
+ * logPreFun = Logo Preload Function
+ *
+ * @summary
+ * Builds the Vite plugin that has the shipped page fetch the hero's full logo
+ * while the site's script is still loading. The logo is the home page's
+ * largest first paint, and React adds its image only once the script has run,
+ * so the browser otherwise finds it late. For production builds only, this
+ * adds a high priority preload of the built logo to the page's head. The
+ * build stops if it has no such file, so a renamed logo can't quietly drop
+ * the preload.
+ *
+ * @author z4nta0 <https://github.com/z4nta0>
+ *
+ * @param void - This function takes no parameters.
+ *
+ * @returns The plugin object, for the config's plugins array.
+ *
+ * @example
+ * ```ts
+ * logPreFun() // => { apply, name, transformIndexHtml }
+ * ```
+ *
+*/
+
+const logPreFun = () : Plugin => ({ // What: Logo Preload Function. Why: The hero's logo shouldn't wait for the script before it starts loading. How: This returns a build-only Vite plugin that preloads it from the page itself.
+
+
+	apply : 'build',        // What: Apply. Why: Only a build knows the logo's hashed name. How: This runs the plugin only during a production build.
+	name  : 'logo-preload', // What: Name. Why: Vite reports a plugin's warnings and errors under its name. How: This names the plugin.
+
+	transformIndexHtml : ( htmTexStr, cotIndObj ) => { // What: Transform Index HTML Hook. Why: The preload belongs in the page's head. How: This finds the built logo and adds its tag.
+
+
+		const logFilStr = Object.keys( cotIndObj.bundle ?? {} ).find( ( bunFilStr ) => /^assets\/logo-full-[^/]+\.svg$/.test( bunFilStr ) ); // What: Logo File String. Why: The built name carries a hash. How: This finds the full logo in the bundle.
+
+
+		if ( !logFilStr ) throw new Error( 'The build should have a logo-full SVG for the page to preload, and has none.' ); // What: Missing Logo Guard. Why: A renamed logo would quietly drop the preload. How: This stops the build, naming the file it looked for.
+
+
+
+		return { // What: Page And Tag Return. Why: Vite adds the tags a hook returns to the page. How: This keeps the page as it is and adds the preload.
+
+
+			html : htmTexStr,                                                                                                                                                   // What: HTML. Why: The page itself stays as it is. How: This hands it back unchanged.
+			tags : [ { attrs : { as : 'image', fetchpriority : 'high', href : `/${ logFilStr }`, rel : 'preload', type : 'image/svg+xml' }, injectTo : 'head', tag : 'link' } ] // What: Tags. Why: The logo should start loading with the page. How: This adds one preload link for it, at the priority the hero's image asks for.
+
+
+		};
+
+
+	}
+
+
+});
+
+// #endregion logPreFun
+
+
 
 // #region minHtmFun
 
@@ -105,12 +168,12 @@ const minHtmFun = () : Plugin => ({ // What: Minify HTML Function. Why: index.ht
 // #endregion minHtmFun
 
 
-const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads its whole configuration from this file's default export. How: This builds the config, including the minHtmFun plugin above.
+const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads its whole configuration from this file's default export. How: This builds the config, including the plugins above.
 
 
 	build   : { assetsInlineLimit : 0, sourcemap : true },          // What: Build. Why: Vite inlines any asset under 4 KB as a data: URI, which the Content-Security-Policy refuses as an image source, so the logo mark and the contact form's select arrow would vanish, and a live error is easier to trace in readable source, which is public on GitHub already. How: This turns inlining off, so every asset ships as its own file, and writes a source map beside the script, which browsers fetch only for their developer tools.
 	css     : { modules : { localsConvention : 'camelCaseOnly' } }, // What: CSS. Why: CSS modules expose each class name as a camelCase key only, so the modifier class .aboStoPar--lead is read as cssModObj.aboStoParLead, per the CSS modules rules. How: This sets the locals convention.
-	plugins : [ react(), minHtmFun() ]                              // What: Plugins. Why: Vite builds the site through these plugins, in this order. How: This lists React and the page minifier.
+	plugins : [ react(), logPreFun(), minHtmFun() ]                 // What: Plugins. Why: Vite builds the site through these plugins, in this order. How: This lists React, the logo preload, and the page minifier.
 
 
 });
