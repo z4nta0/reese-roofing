@@ -35,9 +35,9 @@ isn't a real business, so it gets the demo treatment rather than local SEO:
 - **Canonical in `index.html`** (decided 2026-10-17, and a user-level rule
   since 2026-10-18): the site counts as one indexed page for the canonical
   rule, since its only other route is the `noindex` 404 page, so the canonical
-  stays in `index.html`, where crawlers that never run scripts read it, and the
-  404 page reports the home page's beside its `noindex`, which the SEO suite
-  checks.
+  stays in `index.html`, where crawlers that never run scripts read it. The 404
+  page carries none (since 2026-12-26, replacing the home page's beside its
+  `noindex`, which PageSpeed reports as an error), which the SEO suite checks.
 - **Structured data**: one `WebSite` JSON-LD block about a fictional company,
   created by techgeek.dev. Never `LocalBusiness`, an address, or a phone.
 - **Placeholders stay reserved**: the phone is a 555-01xx number and the
@@ -178,14 +178,16 @@ its own pages on a build it serves itself.
 - `npm run test:production`: builds the site once per engine into
   `tests/output/build-<engine>/` and serves the build through Playwright's
   request routing with every header the site-wide `_headers` blocks set and the
-  `_redirects` fallback, since the dev server applies neither. The home page
-  and the 404 page at desktop size, and the home page at phone size with the
-  drawer open, must each render with no Content-Security-Policy violation, and
-  the built `index.html` must ship compacted, as vite.config's minifier
-  promises: no comments, indentation, or blank lines, its JSON-LD valid on one
-  line, and its full title still in place. Added 2026-10-18. The built
-  `_headers` must also let browsers keep `/assets/` for a year, and the page
-  must preload the hero's logo, fetched once and never faded in.
+  `_redirects` fallback to `404.html`, since the dev server applies neither.
+  The home page and the 404 page at desktop size, and the home page at phone
+  size with the drawer open, must each render with no Content-Security-Policy
+  violation, and the built `index.html` must ship compacted, as vite.config's
+  minifier promises: no comments, indentation, or blank lines, its JSON-LD
+  valid on one line, and its full title still in place. Added 2026-10-18. The
+  built `_headers` must also let browsers keep `/assets/` for a year, and the
+  page must preload the hero's logo, fetched once and never faded in. The built
+  `404.html` must be `index.html` without its canonical and logo preload, and
+  an unknown address must show the 404 page without fetching that logo.
 - `npm run test:rendering`: compares a full-page screenshot of every state
   with its baseline in `tests/rendering/baselines/`, with zero tolerance,
   since each engine renders identically from run to run here and even a
@@ -203,12 +205,13 @@ its own pages on a build it serves itself.
   centered card, kept at the others' width. It found the bar's links running
   into the phone number just above the drawer breakpoint, fixed by returning
   the links to the bar's flex row.
-- `npm run test:seo`: checks each route's title, description, robots,
-  canonical, social tags, and structured data, that every phone and email it
-  shows is a reserved one, the footer's demo line and its techgeek.dev link,
-  `robots.txt` and that no `sitemap.xml` is served, `_headers` (its robots rule
-  and every security header, each set once), `_redirects`' fallback to the app
-  and its 404 for `/.well-known/`, `llms.txt`, and the preview image's size.
+- `npm run test:seo`: checks each route's title, description, robots, canonical
+  (none on the 404 page), social tags, and structured data, that every phone
+  and email it shows is a reserved one, the footer's demo line and its
+  techgeek.dev link, `robots.txt` and that no `sitemap.xml` is served,
+  `_headers` (its robots rule and every security header, each set once),
+  `_redirects`' fallback to `404.html` and its 404 for `/.well-known/`,
+  `llms.txt`, and the preview image's size.
 - `npm test` runs every suite.
 
 Next (planned 2026-10-07):
@@ -327,8 +330,17 @@ measured with Lighthouse from a scratch folder against the build:
   since Chrome doesn't count a fully transparent element as painted: with the
   fade, the preload moved the recorded largest paint from about 2.4s to 3.2s
   under real throttling, and without it to about 1.9s, with a simulated score
-  of 100. The 404 page shares the raw page, so it fetches the logo too, about
-  8 KB, accepted.
+  of 100.
+- **The 404 page has its own raw page** (added 2026-12-26, on the
+  `not-found-page-speed` branch, after PageSpeed's canonical error on
+  seal-and-shield's): `notPagFun` in `vite.config.ts` writes `404.html`, the
+  built `index.html` without the home page's canonical and logo preload, and
+  `_redirects` serves it for every unknown address, still with a 200. The dev
+  server drops the canonical the same way. Unlike seal-and-shield's, it
+  preloads no fonts: the page barely shifts as they arrive (0.002) and scores
+  100 simulated either way, while under real throttling (three runs each) the
+  first paint went from about 1.8s to 2.0s with Inter Tight preloaded, 2.2s
+  with upright Fraunces, 2.4s with both, and 2.8s with all three.
 - **The 404 page isn't split out**: it's the only route besides the home
   page, and splitting it saved about 0.4 KB compressed, less than the loading
   and reload helpers a split needs would add.
