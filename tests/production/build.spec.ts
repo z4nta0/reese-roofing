@@ -27,17 +27,19 @@ import type { Page } from '@playwright/test'; // What: Page. Why: The serving he
  * its own folder under tests/output, then serves those built files to the
  * browser through Playwright's request routing, sending every header Netlify's
  * _headers file sets for the whole site, the Content-Security-Policy included,
- * and answering any path without a file of its own with the page, as
- * _redirects does. The home page and the 404 page at desktop size, and the
- * home page at phone size with the drawer open, must each render without a
- * single security policy violation, which catches a new inline style or
- * script, or a file from another origin, that the policy would block on the
- * live site. The built index.html must also arrive compacted, as vite.config's
- * page minifier promises: no HTML comments, no indentation, no blank lines,
- * and its JSON-LD valid and on one line, with its full title still in place.
- * It has to preload the hero's logo at high priority, fetched once for both
- * the preload and the image, and the logo has to arrive without a fade. The
- * built _headers has to let browsers keep the build's assets for a year.
+ * answering the root with index.html, and answering any other path without a
+ * file of its own with 404.html, as _redirects does. The home page and the 404
+ * page at desktop size, and the home page at phone size with the drawer open,
+ * must each render without a single security policy violation, which catches a
+ * new inline style or script, or a file from another origin, that the policy
+ * would block on the live site. The built index.html must also arrive
+ * compacted, as vite.config's page minifier promises: no HTML comments, no
+ * indentation, no blank lines, and its JSON-LD valid and on one line, with its
+ * full title still in place. It has to preload the hero's logo at high
+ * priority, fetched once for both the preload and the image, and the logo has
+ * to arrive without a fade. The built _headers has to let browsers keep the
+ * build's assets for a year, and the 404 page's raw page has to leave out the
+ * tags meant for the home page.
  *
  * Sections:
  *  - Constants
@@ -148,12 +150,13 @@ function sitHeaFun () : Record< string, string > {
  * serBuiFun = Serve Build Function
  *
  * @summary
- * Serves a production build to the page through Playwright's request
- * routing, the way Netlify would serve it. A request under the site's
- * address gets the built file at that path, typed by its extension, while a
- * path with no file of its own gets the built index.html with a 200, as the
- * _redirects fallback does. Every response carries the site-wide headers,
- * so the browser enforces the real Content-Security-Policy.
+ * Serves a production build to the page through Playwright's request routing,
+ * the way Netlify would serve it. A request under the site's address gets the
+ * built file at that path, typed by its extension, and the root gets
+ * index.html, while any other path with no file of its own gets the built
+ * 404.html with a 200, as the _redirects fallback does. Every response carries
+ * the site-wide headers, so the browser enforces the real
+ * Content-Security-Policy.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
@@ -175,12 +178,13 @@ async function serBuiFun ( curPagObj : Page, outDirStr : string ) : Promise< voi
 	const sitHeaObj = sitHeaFun(); // What: Site Headers Object. Why: Every response carries the site-wide headers. How: This reads them once from _headers.
 
 
-	await curPagObj.route( `${ SIT_URL_STR }/**`, ( rouCurObj ) => { // What: Build Route Call. Why: Every request under the site's address is answered from the build. How: This serves the matching built file, or the page for any other path.
+	await curPagObj.route( `${ SIT_URL_STR }/**`, ( rouCurObj ) => { // What: Build Route Call. Why: Every request under the site's address is answered from the build. How: This serves the matching built file, or the 404 page for any other path.
 
 
-		const filPatStr = `${ outDirStr }${ new URL( rouCurObj.request().url() ).pathname }`; // What: File Path String. Why: A request names a file by its path under the build. How: This joins the build folder with the request's path.
-		const filFouBoo = existsSync( filPatStr ) && statSync( filPatStr ).isFile();          // What: File Found Boolean. Why: A path without a file of its own falls back to the page. How: This checks the path names a built file.
-		const serPatStr = filFouBoo ? filPatStr : `${ outDirStr }/index.html`;                // What: Served Path String. Why: The fallback is the page itself, as _redirects says. How: This picks the file, or index.html when there's none.
+		const reqPatStr = new URL( rouCurObj.request().url() ).pathname;                      // What: Requested Path String. Why: A request names a file by its path. How: This reads the path from the request's address.
+		const filPatStr = `${ outDirStr }${ reqPatStr === '/' ? '/index.html' : reqPatStr }`; // What: File Path String. Why: The root is the home page's own file. How: This joins the build folder with index.html for the root and with the request's path for the rest.
+		const filFouBoo = existsSync( filPatStr ) && statSync( filPatStr ).isFile();          // What: File Found Boolean. Why: A path without a file of its own falls back to the 404 page. How: This checks the path names a built file.
+		const serPatStr = filFouBoo ? filPatStr : `${ outDirStr }/404.html`;                  // What: Served Path String. Why: The fallback is the 404 page's raw page, as _redirects says. How: This picks the file, or 404.html when there's none.
 
 
 		void rouCurObj.fulfill({ // What: Fulfill Call. Why: The browser should get the file the way Netlify sends it. How: This answers with the file's bytes, its content type, and every site-wide header; void marks the returned promise as deliberately unawaited.
@@ -276,7 +280,7 @@ test.describe( 'the production build', () => { // What: Build Group. Why: The bu
 	test( 'the built page preloads the hero logo, fetched once and never faded in', async ( { page : curPagObj } ) => { // What: Logo Preload Test. Why: The logo is the page's largest first paint, and React adds its image only once the script has run, while a preload the image couldn't reuse would fetch it twice. How: This reads the preload from the built page, opens the page, and checks the hero's image shows the same file at high priority, asked for once, and that its entrance never changes its opacity.
 
 
-		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' );                              // What: Page Text String. Why: The browser can only start early on what the raw page names. How: This reads the built index.html.
+		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' ); // What: Page Text String. Why: The browser can only start early on what the raw page names. How: This reads the built index.html.
 		const preLinArr = pagTexStr.match( /<link(?=[^>]*rel="preload")(?=[^>]*as="image")[^>]*>/g ) ?? []; // What: Preload Link Array. Why: The page should preload one image. How: This finds every image preload.
 		const logPatStr = preLinArr[ 0 ]?.match( /href="([^"]+)"/ )?.[ 1 ] ?? '';                           // What: Logo Path String. Why: The built name carries a hash. How: This reads the address the preload names.
 
@@ -321,6 +325,36 @@ test.describe( 'the production build', () => { // What: Build Group. Why: The bu
 
 
 
+	test( 'the 404 page has a raw page of its own, without the home page tags', async ( { page : curPagObj } ) => { // What: Not-Found Page Test. Why: The page is served for every unknown address, so the home page's canonical would claim it's a copy, and the logo's preload would fetch a file it never shows. How: This compares the two built pages line by line, then opens an unknown address and checks it shows the 404 page without asking for the logo.
+
+
+		const notTexStr = readFileSync( `${ outDirStr }/404.html`, 'utf8' );                                                 // What: Not-Found Text String. Why: The tags matter before any script runs. How: This reads the 404 page's built raw page.
+		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' );                                               // What: Page Text String. Why: The 404 page starts from the home page. How: This reads the built index.html.
+		const remLinArr = pagTexStr.split( '\n' ).filter( ( linTexStr ) => !notTexStr.split( '\n' ).includes( linTexStr ) ); // What: Removed Line Array. Why: Only the home page's own tags should go. How: This lists each line of the home page the 404 page doesn't have.
+
+		const fetPatArr : string[] = []; // What: Fetched Path Array. Why: A request for the logo would be a wasted download. How: This collects the path of every request.
+
+
+		expect( remLinArr ).toHaveLength( 2 );                   // What: Removed Count Assertion. Why: Losing any other tag would break the page. How: This checks exactly two lines are gone.
+		expect( remLinArr[ 0 ] ).toContain( "rel='canonical'" ); // What: No Canonical Assertion. Why: The canonical names the home page. How: This checks it's the first line gone.
+		expect( remLinArr[ 1 ] ).toContain( 'as="image"' );      // What: No Logo Preload Assertion. Why: The page never shows the hero's logo. How: This checks its preload is the second line gone.
+
+		await serBuiFun( curPagObj, outDirStr ); // What: Build Serve Call. Why: The page has to come from the build. How: This routes every request under the site's address to the built files.
+
+
+		curPagObj.on( 'request', ( reqCurObj ) => fetPatArr.push( new URL( reqCurObj.url() ).pathname ) ); // What: Request Listener. Why: Every download is noted. How: This records each request's path.
+
+		await curPagObj.goto( `${ SIT_URL_STR }/missing` ); // What: Page Load Call. Why: A visitor reaches the page through an address the site doesn't have. How: This opens one.
+
+		await expect( curPagObj ).toHaveTitle( 'Page Not Found | Reese Roofing Portfolio Demo' ); // What: Not Found Title Assertion. Why: The app inside has to show the 404 page. How: This waits for its title.
+
+		expect( fetPatArr.filter( ( fetPatStr ) => fetPatStr.includes( 'logo-full' ) ) ).toEqual( [] ); // What: No Logo Fetch Assertion. Why: The page has no use for the hero's logo. How: This checks nothing asked for it.
+
+
+	} );
+
+
+
 	test( '_headers lets browsers keep the built assets for a year', () => { // What: Asset Caching Test. Why: Without the rule, a returning visitor's browser asks after every asset again. How: This reads the built _headers and checks the assets folder's rule.
 
 
@@ -334,7 +368,7 @@ test.describe( 'the production build', () => { // What: Build Group. Why: The bu
 	test( 'the built page ships compacted', () => { // What: Compacted Page Test. Why: The page's comments and indentation are for its source, not for visitors to download, and vite.config's minifier only runs in a build. How: This reads the built index.html and checks it holds no HTML comments, indentation, or blank lines, still carries its full title, and ships its JSON-LD valid and on one line.
 
 
-		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' );                                           // What: Page Text String. Why: The checks read the page as it ships. How: This reads the built index.html.
+		const pagTexStr = readFileSync( `${ outDirStr }/index.html`, 'utf8' ); // What: Page Text String. Why: The checks read the page as it ships. How: This reads the built index.html.
 		const jsoTexStr = pagTexStr.match( /<script type=['"]application\/ld\+json['"]>(.*?)<\/script>/s )?.[ 1 ] ?? ''; // What: JSON Text String. Why: The structured data is compacted onto one line, and has to stay valid. How: This reads the JSON-LD script's contents.
 
 

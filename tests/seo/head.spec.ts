@@ -16,22 +16,23 @@ import { test   } from '@playwright/test'; // What: Test. Why: Each route and ea
  * @summary
  * Checks the site's SEO setup in whichever engine the project runs. The site
  * is a portfolio demo for a fictional company, so beyond the usual title,
- * description, canonical, and social tags, the checks confirm it stays out of
- * search and never passes as a real business: each route carries a noindex
- * robots meta, says it's a demo, and shows only reserved phone numbers and
- * .example email addresses, the structured data describes a demo website
- * rather than a local business, the footer says the company is fictional and
- * links to its builder, robots.txt lets search crawlers read the noindex while
- * the named AI crawlers' group disallows the site and no sitemap is served,
- * and Netlify's _headers sends noindex with every file. It also checks the
- * social preview tags are complete and call it a demo, and the image is the
- * 1,200x630 card under 300 KB the tags promise, that every route has exactly
- * one description of 120 to 125 characters, that the raw home page, fetched
- * without a browser, carries its full title and description, and that _headers
- * sends each of the security headers a header checker looks for, once, and
- * that _redirects sends every unknown path to the app, since the dev server
- * never applies either file. For AI tools, llms.txt has to call the site a
- * demo, and _redirects has to answer the /.well-known/ folder with a 404.
+ * description, and social tags, and a canonical link on the home page alone,
+ * the checks confirm it stays out of search and never passes as a real
+ * business: each route carries a noindex robots meta, says it's a demo, and
+ * shows only reserved phone numbers and .example email addresses, the
+ * structured data describes a demo website rather than a local business, the
+ * footer says the company is fictional and links to its builder, robots.txt
+ * lets search crawlers read the noindex while the named AI crawlers' group
+ * disallows the site and no sitemap is served, and Netlify's _headers sends
+ * noindex with every file. It also checks the social preview tags are complete
+ * and call it a demo, and the image is the 1,200x630 card under 300 KB the
+ * tags promise, that every route has exactly one description of 120 to 125
+ * characters, that the raw home page, fetched without a browser, carries its
+ * full title and description, and that _headers sends each of the security
+ * headers a header checker looks for, once, and that _redirects sends every
+ * unknown path to the app's 404.html, since the dev server never applies
+ * either file. For AI tools, llms.txt has to call the site a demo, and
+ * _redirects has to answer the /.well-known/ folder with a 404.
  *
  * Sections:
  *  - Constants
@@ -123,7 +124,7 @@ const SOC_KEY_ARR = [ // What: Social Key Array. Why: The social preview rule li
 for ( const rouRecObj of ROU_REC_ARR ) { // What: Route Test Loop. Why: Every route gets the same head checks. How: This declares one test per route.
 
 
-	test( `${ rouRecObj.patStr } has a demo-only head and footer`, async ( { page : curPagObj } ) => { // What: Head Test. Why: Every route has to describe itself honestly and stay out of search. How: This loads the route and checks its title, meta tags, canonical link, structured data, and footer.
+	test( `${ rouRecObj.patStr } has a demo-only head and footer`, async ( { page : curPagObj } ) => { // What: Head Test. Why: Every route has to describe itself honestly and stay out of search. How: This loads the route and checks its title, meta tags, canonical link or lack of one, structured data, and footer.
 
 
 		await curPagObj.goto( rouRecObj.patStr ); // What: Route Load Call. Why: The head is read as a browser builds it. How: This opens the route on the suite's dev server.
@@ -133,13 +134,14 @@ for ( const rouRecObj of ROU_REC_ARR ) { // What: Route Test Loop. Why: Every ro
 		await expect( curPagObj.locator( 'meta[name="robots"]' ) ).toHaveAttribute( 'content', /noindex/ );                                                     // What: Robots Assertion. Why: A fictional company must stay out of search results. How: This checks the robots meta asks for noindex.
 		await expect( curPagObj.locator( 'meta[name="author"]' ) ).toHaveAttribute( 'content', 'techgeek.dev' );                                                // What: Author Assertion. Why: The page should name its real builder rather than the fictional company. How: This checks the author meta names techgeek.dev.
 		await expect( curPagObj.locator( 'meta[name="description"]' ) ).toHaveAttribute( 'content', /fictional/ );                                              // What: Description Assertion. Why: Any summary of the page should say the company isn't real. How: This checks the description calls it fictional.
-		await expect( curPagObj.locator( 'link[rel="canonical"]' ) ).toHaveAttribute( 'href', LIV_URL_STR );                                                    // What: Canonical Assertion. Why: Every address the site answers at should point at the live one. How: This checks the canonical link names it.
 		await expect( curPagObj.locator( 'meta[property="og:url"]' ) ).toHaveAttribute( 'content', LIV_URL_STR );                                               // What: Open Graph URL Assertion. Why: Shared links should count as one page. How: This checks the social URL names the live address.
 		await expect( curPagObj.locator( 'meta[property="og:image"]' ) ).toHaveAttribute( 'content', `${ LIV_URL_STR }og-image-2.png` );                        // What: Open Graph Image Assertion. Why: Link previews need an absolute image address. How: This checks it points at the live preview card.
 		await expect( curPagObj.locator( 'meta[name="twitter:card"]' ) ).toHaveAttribute( 'content', 'summary_large_image' );                                   // What: Twitter Card Assertion. Why: The preview card should show at its full size. How: This checks the large image layout is asked for.
 		await expect( curPagObj.getByRole( 'contentinfo' ) ).toContainText( 'Reese Roofing is a fictional company.' );                                          // What: Footer Notice Assertion. Why: Visitors and AI agents reading the page itself should learn the company isn't real. How: This checks the footer's demo line.
 		await expect( curPagObj.getByRole( 'contentinfo' ).getByRole( 'link', { name : 'techgeek.dev' } ) ).toHaveAttribute( 'href', 'https://techgeek.dev/' ); // What: Footer Builder Link Assertion. Why: The footer's notice has to lead to whoever built the demo. How: This checks its techgeek.dev link points at the builder's site.
 		await expect( curPagObj.locator( 'meta[name="description"]' ) ).toHaveCount( 1 );                                                                       // What: Single Description Assertion. Why: React 19 adds a rendered description beside index.html's rather than replacing it, which would leave two. How: This checks the route has exactly one.
+
+		expect( await curPagObj.locator( 'link[rel="canonical"]' ).evaluateAll( ( canLinArr ) => canLinArr.map( ( canLinEle ) => canLinEle.getAttribute( 'href' ) ) ) ).toEqual( rouRecObj.patStr === '/' ? [ LIV_URL_STR ] : [] ); // What: Canonical Assertion. Why: Every address the home page answers at should point at the live one, while on the 404 page the same tag would claim it's a copy of the home page. How: This checks the home page's one canonical link names the live address, and any other route has none.
 
 
 		const desTexStr = await curPagObj.locator( 'meta[name="description"]' ).getAttribute( 'content' ); // What: Description Text String. Why: The description's length is checked against the preview copy's bounds. How: This reads the tag's content.
@@ -239,13 +241,13 @@ test( '_headers hardens every response', async ( { page : curPagObj } ) => { // 
 
 
 
-test( '_redirects sends every unknown path to the app', async ( { page : curPagObj } ) => { // What: Redirects Test. Why: The dev server answers every unknown path with the page on its own, so only this file makes Netlify do the same, letting the router show the 404 page. How: This reads the file and checks its fallback rule.
+test( '_redirects sends every unknown path to the 404 page', async ( { page : curPagObj } ) => { // What: Redirects Test. Why: The dev server answers every unknown path with the app on its own, so only this file makes Netlify do the same, with the raw page the build writes for the 404 page. How: This reads the file and checks its fallback rule.
 
 
 	const redTexStr = await ( await curPagObj.request.get( '/_redirects' ) ).text(); // What: Redirects Text String. Why: Netlify reads its rewrite rules from this file. How: This fetches it, which Vite serves as a plain file from public/.
 
 
-	expect( redTexStr ).toMatch( /^\/\*\s+\/index\.html\s+200$/m ); // What: Fallback Rule Assertion. Why: Every path without a file of its own has to load the app with a 200, not a redirect or the host's own 404. How: This checks the rule rewrites every path to index.html with a 200 status.
+	expect( redTexStr ).toMatch( /^\/\*\s+\/404\.html\s+200$/m ); // What: Fallback Rule Assertion. Why: Every path without a file of its own has to load the app with a 200, not a redirect or the host's own 404. How: This checks the rule rewrites every path to 404.html with a 200 status.
 
 
 } );
@@ -259,8 +261,8 @@ test( '_redirects answers every address in /.well-known/ with a 404 ahead of the
 	const rulLisArr = redTexStr.split( '\n' ).map( ( linCurStr ) => linCurStr.trim().split( /\s+/ ).join( ' ' ) ); // What: Rule List Array. Why: Netlify reads the rules line by line, first match first. How: This writes each line's fields one space apart.
 
 
-	expect( rulLisArr ).toContain( '/.well-known/* /index.html 404' );                                                         // What: Rule Found Assertion. Why: Without the rule the folder would fall through to the app's page. How: This checks the file holds it.
-	expect( rulLisArr.indexOf( '/.well-known/* /index.html 404' ) ).toBeLessThan( rulLisArr.indexOf( '/* /index.html 200' ) ); // What: Rule Order Assertion. Why: Netlify uses the first rule that matches, so the fallback has to come later. How: This compares their places.
+	expect( rulLisArr ).toContain( '/.well-known/* /404.html 404' );                                                       // What: Rule Found Assertion. Why: Without the rule the folder would fall through to the app's page. How: This checks the file holds it.
+	expect( rulLisArr.indexOf( '/.well-known/* /404.html 404' ) ).toBeLessThan( rulLisArr.indexOf( '/* /404.html 200' ) ); // What: Rule Order Assertion. Why: Netlify uses the first rule that matches, so the fallback has to come later. How: This compares their places.
 
 
 } );
