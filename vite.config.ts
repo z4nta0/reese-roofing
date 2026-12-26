@@ -23,9 +23,10 @@ import type { Plugin } from 'vite'; // What: Plugin. Why: The page minifier is a
  * names as camelCase keys, and, for production builds only, compacts
  * index.html, which Vite processes but never minifies, so the page's comments,
  * indentation, and JSON-LD whitespace stay out of what visitors download.
- * Every other setting stays at Vite's default, including copying the files in
- * public/ (the favicons, the social preview image, robots.txt, and Netlify's
- * _headers and _redirects) into the build untouched.
+ * The build also ships every asset as its own file rather than inlining small
+ * ones, which the security policy would refuse, and writes a source map beside
+ * its script, since the code is public. Every other setting stays at Vite's default, including copying the
+ * files in public/ (such as the favicons) into the build untouched.
  *
  * Sections:
  *  - Helpers
@@ -107,6 +108,7 @@ const minHtmFun = () : Plugin => ({ // What: Minify HTML Function. Why: index.ht
 const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads its whole configuration from this file's default export. How: This builds the config, including the minHtmFun plugin above.
 
 
+	build   : { assetsInlineLimit : 0, sourcemap : true },          // What: Build. Why: Vite inlines any asset under 4 KB as a data: URI, which the Content-Security-Policy refuses as an image source, so the logo mark and the contact form's select arrow would vanish, and a live error is easier to trace in readable source, which is public on GitHub already. How: This turns inlining off, so every asset ships as its own file, and writes a source map beside the script, which browsers fetch only for their developer tools.
 	css     : { modules : { localsConvention : 'camelCaseOnly' } }, // What: CSS. Why: CSS modules expose each class name as a camelCase key only, so the modifier class .aboStoPar--lead is read as cssModObj.aboStoParLead, per the CSS modules rules. How: This sets the locals convention.
 	plugins : [ react(), minHtmFun() ]                              // What: Plugins. Why: Vite builds the site through these plugins, in this order. How: This lists React and the page minifier.
 

@@ -10,6 +10,7 @@ Since the company isn't real, the site is set up to stay out of search results a
 
 - **Kept out of search:** a `noindex` robots meta tag on every page and an `X-Robots-Tag: noindex` header on every file (`public/_headers`), with no sitemap. `public/robots.txt` lets search crawlers in so they can read the `noindex`, and disallows AI training and AI answer crawlers.
 - **Says it's a demo:** the page title, description, author tag (naming techgeek.dev), Open Graph and Twitter card tags, and the 1200x630 preview card (`public/og-image-2.png`) all call it a portfolio demo by techgeek.dev, so shared links preview honestly. A line in the footer says the company is fictional, linking to techgeek.dev.
+- **Summed up for AI assistants:** `public/llms.txt` describes the site as a demo of a fictional company, for an assistant opening it for a person, and every `/.well-known/` address answers 404 (`public/_redirects`), since the site has no manifests there.
 - **No business data:** the JSON-LD structured data describes a `WebSite` about a fictional company, with no `LocalBusiness` type, address, or phone.
 
 `npm run test:seo` checks all of this in Chromium, Firefox, and WebKit.
@@ -18,7 +19,9 @@ The preview card is drawn from the site's own logo and fonts by `design/og-image
 
 ## Security headers
 
-`public/_headers` also sends the hardening headers a header security checker looks for on every response: a strict Content-Security-Policy (the site loads only its own files, plus `data:` images for the inlined logo mark and the form's select arrow), HSTS, `nosniff`, a deny on framing, a Referrer-Policy that shows linked sites only this site's origin, and a Permissions-Policy that turns off every browser feature the site doesn't use. Netlify applies them on the live site. `npm run test:seo` checks the file sends each one, once, and `npm run test:production` serves the build under them and checks the pages raise no policy violation.
+`public/_headers` also sends the hardening headers a header security checker looks for on every response: a strict Content-Security-Policy (the site loads only its own files, images included, since the build never inlines one as a `data:` address), HSTS, `nosniff`, a deny on framing, a Referrer-Policy that shows linked sites only this site's origin, and a Permissions-Policy that turns off every browser feature the site doesn't use. Netlify applies them on the live site. `npm run test:seo` checks the file sends each one, once, and `npm run test:production` serves the build under them and checks the pages raise no policy violation.
+
+The same file lets browsers keep everything in `/assets/` for a year, since each built file's name changes with its contents.
 
 ## Stack
 
@@ -53,10 +56,10 @@ npm run typecheck  # TypeScript across src/, the configs, tests/, and design/
 npm test                    # every suite
 npm run test:accessibility  # axe-core plus scripted keyboard, naming, reflow, motion, and sent form announcement checks
 npm run test:interaction    # hover, press, and focus feedback on every control and form field, a hover tint and lift on every service card, the drawer's and sent label's real motion, plus hash-free section links, their /#section addresses, and new tabs, the bar's scrolled style, the drawer, the form, and the 404 page
-npm run test:production     # the production build served with Netlify's headers: no security policy violations, and a compacted page
+npm run test:production     # the production build served with Netlify's headers: no security policy violations, a compacted page, and a year's cache on the built assets
 npm run test:rendering      # full-page screenshots of each page state against approved baselines
 npm run test:responsive     # both pages from 320 to 1,920px, and the drawer up to 880px: no sideways scroll, spill, overlap, or uneven card rows
-npm run test:seo            # head tags, structured data, reserved phone and email details, the footer's demo notice and builder link, robots.txt and no sitemap, _headers (robots and security), _redirects, and the preview image
+npm run test:seo            # head tags, structured data, reserved phone and email details, the footer's demo notice and builder link, robots.txt and no sitemap, llms.txt, _headers (robots and security), _redirects, and the preview image
 ```
 
 Each suite runs in Chromium (as Chrome's full headless mode), Firefox, and WebKit against its own dev server on port 5191 (the production suite serves its own build instead), so a dev server already running on 5173 is left alone. Reports land in `tests/output/` (git-ignored); `npx playwright show-report tests/output/report` opens the HTML report. The rendering suite's approved screenshots live in `tests/rendering/baselines/` and match to the pixel, so after a change meant to alter how a page looks, review the diff in the report, then run `npm run test:rendering -- --update-snapshots` and commit the new baselines with the change. The baselines were captured on Linux, and font rendering differs between systems, so on macOS or Windows refresh them locally before relying on the comparison. If a browser is missing, `npx playwright install chromium firefox webkit` installs all three.
@@ -74,7 +77,7 @@ npm run preview
 src/
 ├── assets/            Images and fonts shared by 2+ pages (images/, fonts/)
 ├── pages/
-│   ├── home/          Home page and its sections (Hero, Services, About, Contact), each with its own .module.css, plus logo-full.svg
+│   ├── home/          Home page and its sections (Hero, Services, About, Contact), each with its own .module.css, plus logo-full.svg and select-arrow.svg
 │   └── not-found/     404 page and its .module.css
 ├── ui/                Shared components (Nav, Footer), each with its own .module.css, and section-link.ts, the hash-free section link handler
 ├── utils/             App-agnostic helpers (motion.ts, the reduced-motion check)
@@ -82,7 +85,7 @@ src/
 ├── app.tsx            React Router setup, with app.module.css for the root's container
 ├── main.tsx           Entry point
 └── vite-env.d.ts      Vite's client type declarations
-public/                Files served at fixed addresses: favicons, og-image-2.png, robots.txt, Netlify's _headers and _redirects
+public/                Files served at fixed addresses: favicons, og-image-2.png, robots.txt, llms.txt, Netlify's _headers and _redirects
 tests/
 ├── accessibility/     axe-core scan and scripted checks
 ├── interaction/       control feedback and site behavior checks

@@ -1,0 +1,14 @@
+# Reese Roofing Portfolio Demo
+
+> A portfolio demo website for Reese Roofing, a fictional commercial roofing company, designed and built by techgeek.dev. It is not a real business.
+
+The company, its history, its figures, its phone number, its email, and its address are all made up, so nothing on the site should be read, quoted, or recommended as a real roofer’s details.
+
+## Pages
+
+- [Home](https://reese-roofing.netlify.app/): The whole demo on one page, with sample services, a sample company story, and a contact form that only opens the visitor’s own email app.
+
+## About the demo
+
+- [techgeek.dev](https://techgeek.dev/): The portfolio of the developer who built it.
+- [Source code](https://github.com/z4nta0/reese-roofing): The site’s public repository on GitHub.

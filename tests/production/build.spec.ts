@@ -35,6 +35,7 @@ import type { Page } from '@playwright/test'; // What: Page. Why: The serving he
  * live site. The built index.html must also arrive compacted, as vite.config's
  * page minifier promises: no HTML comments, no indentation, no blank lines,
  * and its JSON-LD valid and on one line, with its full title still in place.
+ * The built _headers has to let browsers keep the build's assets for a year.
  *
  * Sections:
  *  - Constants
@@ -205,13 +206,13 @@ async function serBuiFun ( curPagObj : Page, outDirStr : string ) : Promise< voi
 
 // #region Module Init
 
-test.describe( 'the production build', () => { // What: Build Group. Why: The build runs once per engine, before either check. How: This groups both checks under one build step.
+test.describe( 'the production build', () => { // What: Build Group. Why: The build runs once per engine, before its checks. How: This groups them under one build step.
 
 
 	let outDirStr = ''; // What: Output Directory String. Why: Each engine builds into its own folder, so parallel runs never write over each other. How: This holds the folder the build step chose.
 
 
-	test.beforeAll( ( { browserName : engNamStr } ) => { // What: Build Step. Why: Both checks need a fresh production build. How: This builds the site into a folder named for the engine.
+	test.beforeAll( ( { browserName : engNamStr } ) => { // What: Build Step. Why: The checks need a fresh production build. How: This builds the site into a folder named for the engine.
 
 
 		outDirStr = `${ ROO_DIR_STR }tests/output/build-${ engNamStr }`; // What: Output Directory Assignment. Why: Each engine needs its own build folder. How: This names it after the engine under tests/output, which git ignores.
@@ -267,6 +268,16 @@ test.describe( 'the production build', () => { // What: Build Group. Why: The bu
 
 
 	}
+
+
+
+	test( '_headers lets browsers keep the built assets for a year', () => { // What: Asset Caching Test. Why: Without the rule, a returning visitor's browser asks after every asset again. How: This reads the built _headers and checks the assets folder's rule.
+
+
+		expect( readFileSync( `${ outDirStr }/_headers`, 'utf8' ) ).toMatch( /^\/assets\/\*\n\tCache-Control: public, max-age=31536000, immutable$/m ); // What: Cache Rule Assertion. Why: Each asset's name changes with its contents, so it never goes stale. How: This checks the rule covers /assets/ with a year-long, immutable cache.
+
+
+	} );
 
 
 
